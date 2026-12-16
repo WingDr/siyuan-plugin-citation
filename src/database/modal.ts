@@ -633,6 +633,9 @@ export class ZoteroDBModal extends DataModal {
   }
 }
 
+// Zotero 本地用户库的 libraryID
+const LOCAL_USER_LIBRARY_ID = 1;
+
 /**
  * ZoteroWebAPIModal - 使用Zotero 7本地WebAPI访问数据
  * 支持通过HTTP REST API获取items数据
@@ -1000,10 +1003,11 @@ export class ZoteroWebAPIModal extends DataModal {
     // 处理注释（如果有）
     const annotations: any[] = [];
 
-    // 从 extra 字段提取 Citation Key
+    // 优先使用 Zotero 原生的 citationKey 字段（Better BibTeX 会写入该字段），
+    // 为空时再从 extra 字段提取 Citation Key
     // Better BibTeX 可能使用多种格式存储 Citation Key
-    let citekey = "";
-    if (data.extra) {
+    let citekey = data.citationKey || "";
+    if (!citekey && data.extra) {
       const patterns = [
         /Citation Key:\s*(.+)/i,     // Better BibTeX 标准格式
         /bibtex:\s*(.+)/i,            // 旧版格式
@@ -1044,7 +1048,10 @@ export class ZoteroWebAPIModal extends DataModal {
       itemKey: webAPIItem.key,
       itemType: data.itemType,
       language: data.language,
-      libraryID: library.id,
+      // 本地 API 只访问本地用户库（users/0），而 library.id 返回的是 zotero.org 的 userID。
+      // 插件其余部分（文献 key 的 "1_" 前缀、debug-bridge 模式）都使用本地用户库的 libraryID 1，
+      // 这里保持一致，避免切换数据源或重复引用时找不到已有的文献内容文档。
+      libraryID: LOCAL_USER_LIBRARY_ID,
       journalAbbreviation: data.journalAbbreviation,
       notes: notes,
       numPages: data.numPages,
